@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.1.0
+
+- Added a dedicated **Retired hurt** scorer action that does not consume a ball or add a wicket.
+- Preserved each retired batter's runs, balls, boundaries, and not-out status.
+- Allowed a retired-hurt batter to return as the incoming batter whenever a wicket falls or another batter retires.
+- Updated all-out detection so a returnable retired-hurt batter keeps the innings alive.
+- Prevented the generic player-change control from returning a retired-hurt batter outside an allowed wicket/retirement event.
+- Added regression tests for return after a wicket, return after another retirement, delayed all-out, score preservation, and Firebase-compatible v5 state.
+
 ## 5.0.0
 
 - Rebuilt the project as one consistent file set so old and new versions cannot be mixed.
