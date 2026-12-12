@@ -154,7 +154,7 @@
       strikerId: null, nonStrikerId: null, bowlerId: null,
       batters: {}, bowlers: {},
       extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0 },
-      deliveries: [], fallOfWickets: [], completed: false, endReason: null
+      deliveries: [], fallOfWickets: [], retirements: [], completed: false, endReason: null
     };
   }
 
@@ -165,9 +165,18 @@
 
   function ensureBatterRow(innings, playerId) {
     if (!innings.batters[playerId]) {
-      innings.batters[playerId] = { playerId, runs: 0, balls: 0, fours: 0, sixes: 0, out: false, dismissal: "not out" };
+      innings.batters[playerId] = { playerId, runs: 0, balls: 0, fours: 0, sixes: 0, out: false, retiredHurt: false, dismissal: "not out" };
     }
     return innings.batters[playerId];
+  }
+
+  function activateBatter(innings, playerId) {
+    const row = ensureBatterRow(innings, playerId);
+    if (row.retiredHurt || row.dismissal === "retired hurt") {
+      row.retiredHurt = false;
+      row.dismissal = "not out";
+    }
+    return row;
   }
 
   function ensureBowlerRow(innings, playerId) {
@@ -186,8 +195,8 @@
     innings.strikerId = strikerId;
     innings.nonStrikerId = nonStrikerId;
     innings.bowlerId = bowlerId;
-    ensureBatterRow(innings, strikerId);
-    ensureBatterRow(innings, nonStrikerId);
+    activateBatter(innings, strikerId);
+    activateBatter(innings, nonStrikerId);
     ensureBowlerRow(innings, bowlerId);
     match.status = "live";
   }
@@ -253,7 +262,11 @@
 
   function allOut(state, innings) {
     const team = teamById(state, innings.battingTeamId);
-    return innings.wickets >= Math.max(1, team.players.length - 1);
+    const ableToBat = team.players.filter((player) => {
+      const row = innings.batters[player.id];
+      return !row || !row.out;
+    });
+    return ableToBat.length < 2;
   }
 
   function oversText(legalBalls) {
@@ -360,7 +373,7 @@
         assert(!existing || !existing.out, "A dismissed batter cannot return.");
         if (innings.strikerId === dismissedId) innings.strikerId = replacementId;
         else innings.nonStrikerId = replacementId;
-        ensureBatterRow(innings, replacementId);
+        activateBatter(innings, replacementId);
       }
       delivery.wicket = { dismissedId, type: dismissalType, fielderId: payload.wicket.fielderId || null, newBatterId: replacementId };
     }
@@ -376,6 +389,36 @@
     else if (allOut(state, innings)) completeInnings(state, match, innings, "all out");
     else if (quotaComplete) completeInnings(state, match, innings, "overs completed");
 
+    match.updatedAt = nowIso();
+    state.competition.updatedAt = nowIso();
+    state.updatedAt = nowIso();
+    return state;
+  }
+
+  function retireBatterHurt(inputState, options) {
+    const state = clone(inputState);
+    const match = currentMatch(state);
+    assert(match && match.status === "live", "No live innings is ready for a retirement.");
+    const innings = match.innings[match.currentInnings];
+    const retiredId = options.retiredId;
+    const replacementId = options.newBatterId;
+    assert([innings.strikerId, innings.nonStrikerId].includes(retiredId), "The retiring player must be one of the current batters.");
+    assert(replacementId, "Select the incoming batter.");
+    ensurePlayerInTeam(state, innings.battingTeamId, replacementId, "Incoming batter");
+    assert(replacementId !== innings.strikerId && replacementId !== innings.nonStrikerId, "Incoming batter is already at the crease.");
+    const replacement = innings.batters[replacementId];
+    assert(!replacement || !replacement.out, "A dismissed batter cannot return.");
+
+    const retired = ensureBatterRow(innings, retiredId);
+    retired.out = false;
+    retired.retiredHurt = true;
+    retired.dismissal = "retired hurt";
+    if (!Array.isArray(innings.retirements)) innings.retirements = [];
+    innings.retirements.push({ playerId: retiredId, replacementId, score: innings.runs, over: oversText(innings.legalBalls), at: nowIso() });
+
+    if (innings.strikerId === retiredId) innings.strikerId = replacementId;
+    else innings.nonStrikerId = replacementId;
+    activateBatter(innings, replacementId);
     match.updatedAt = nowIso();
     state.competition.updatedAt = nowIso();
     state.updatedAt = nowIso();
@@ -404,6 +447,7 @@
       ensurePlayerInTeam(state, innings.battingTeamId, id, "Batter");
       const row = innings.batters[id];
       assert(!row || !row.out, "A dismissed batter cannot return.");
+      assert(!row || !(row.retiredHurt || row.dismissal === "retired hurt") || id === innings.strikerId || id === innings.nonStrikerId, "A retired-hurt batter can return only when a wicket falls or another batter retires.");
       ensureBatterRow(innings, id);
     });
     ensurePlayerInTeam(state, innings.bowlingTeamId, options.bowlerId, "Bowler");
@@ -552,7 +596,7 @@
 
   return {
     BALLS_PER_OVER, emptyState, createCompetition, reorderFixture, startMatch, startSecondInnings,
-    scoreDelivery, endInnings, changePlayers, undoLastDelivery, setAwards, setTournamentMvp,
+    scoreDelivery, retireBatterHurt, endInnings, changePlayers, undoLastDelivery, setAwards, setTournamentMvp,
     currentMatch, currentInnings, teamById, playerById, fixtureById, eligibleBatters,
     matchPointsAndNrr, playerStatistics, oversText, clone
   };
