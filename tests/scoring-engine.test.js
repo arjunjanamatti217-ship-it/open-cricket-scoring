@@ -5,10 +5,10 @@ function team(name, count = 3) {
   return { name, players: Array.from({ length: count }, (_, index) => `${name} Player ${index + 1}`) };
 }
 
-function twoTeamState(overs = 1) {
+function twoTeamState(overs = 1, playerCount = 3) {
   return E.createCompetition(E.emptyState(), {
     name: "Test Match", startDate: "2026-12-12", overs, teamCount: 2,
-    teams: [team("Alpha"), team("Beta")]
+    teams: [team("Alpha", playerCount), team("Beta", playerCount)]
   });
 }
 
@@ -24,6 +24,7 @@ function start(state) {
 
 (function testCompetitionAndProfiles() {
   const state = twoTeamState();
+  assert.equal(state.version, 5, "v5.1 must remain compatible with the existing Firebase v5 document");
   assert.equal(state.competition.schedule.length, 1);
   assert.equal(Object.keys(state.playerProfiles).length, 6);
   assert.equal(state.competition.schedule[0].type, "single");
@@ -72,6 +73,62 @@ function start(state) {
   assert.equal(innings.wickets, 1);
   assert.equal(innings.strikerId, third.id);
   assert(!E.eligibleBatters(state, innings).some((player) => player.id === innings.nonStrikerId));
+})();
+
+(function testRetiredHurtReturnsAfterWicketWithScoreIntact() {
+  let state = start(twoTeamState(5, 4));
+  const alpha = state.competition.teams[0];
+  const retiredId = alpha.players[0].id;
+  const replacementId = alpha.players[2].id;
+  state = E.scoreDelivery(state, { batRuns: 4 });
+  state = E.retireBatterHurt(state, { retiredId, newBatterId: replacementId });
+  let innings = E.currentInnings(state);
+  assert.equal(innings.wickets, 0, "retired hurt must not add a wicket");
+  assert.equal(innings.legalBalls, 1, "retirement must not consume a delivery");
+  assert.equal(innings.deliveries.length, 1, "retirement must not create a delivery record");
+  assert.equal(innings.batters[retiredId].runs, 4, "retired batter must keep prior runs");
+  assert.equal(innings.batters[retiredId].balls, 1, "retired batter must keep prior balls");
+  assert.equal(innings.batters[retiredId].retiredHurt, true);
+  assert(E.eligibleBatters(state, innings).some((player) => player.id === retiredId), "retired batter must be available after the next event");
+  assert.throws(() => E.changePlayers(state, { strikerId: retiredId, nonStrikerId: innings.nonStrikerId, bowlerId: innings.bowlerId }), /only when a wicket falls or another batter retires/);
+
+  state = E.scoreDelivery(state, { batRuns: 0, wicket: { dismissedId: replacementId, type: "bowled", newBatterId: retiredId } });
+  innings = E.currentInnings(state);
+  assert.equal(innings.strikerId, retiredId, "retired batter must be able to return after a wicket");
+  assert.equal(innings.batters[retiredId].runs, 4, "returning batter must resume the same innings");
+  assert.equal(innings.batters[retiredId].retiredHurt, false);
+  assert.equal(innings.batters[retiredId].dismissal, "not out");
+})();
+
+(function testRetiredHurtReturnsWhenAnotherBatterRetires() {
+  let state = start(twoTeamState(5, 4));
+  const alpha = state.competition.teams[0];
+  const first = alpha.players[0].id;
+  const third = alpha.players[2].id;
+  state = E.retireBatterHurt(state, { retiredId: first, newBatterId: third });
+  state = E.retireBatterHurt(state, { retiredId: third, newBatterId: first });
+  const innings = E.currentInnings(state);
+  assert.equal(innings.strikerId, first, "first retired batter must be able to return for another retirement");
+  assert.equal(innings.wickets, 0);
+  assert.equal(innings.legalBalls, 0);
+  assert.equal(innings.retirements.length, 2);
+})();
+
+(function testReturnableRetiredHurtPreventsEarlyAllOut() {
+  let state = start(twoTeamState(5, 4));
+  const alpha = state.competition.teams[0];
+  const first = alpha.players[0].id;
+  const third = alpha.players[2].id;
+  const fourth = alpha.players[3].id;
+  state = E.retireBatterHurt(state, { retiredId: first, newBatterId: third });
+  state = E.scoreDelivery(state, { batRuns: 0, wicket: { dismissedId: third, type: "bowled", newBatterId: fourth } });
+  state = E.scoreDelivery(state, { batRuns: 0, wicket: { dismissedId: fourth, type: "bowled", newBatterId: first } });
+  assert.equal(state.matches[state.activeMatchId].status, "live", "innings must continue while the retired batter can return");
+  assert.equal(E.currentInnings(state).strikerId, first);
+  const matchId = state.activeMatchId;
+  state = E.scoreDelivery(state, { batRuns: 0, wicket: { dismissedId: first, type: "bowled" } });
+  assert.equal(state.matches[matchId].status, "inningsBreak", "innings must end after the returned batter is finally dismissed");
+  assert.equal(state.matches[matchId].innings[0].endReason, "all out");
 })();
 
 (function testUndo() {
