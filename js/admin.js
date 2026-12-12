@@ -196,14 +196,32 @@
   function openWicket() {
     const innings = E.currentInnings(state);
     const current = [innings.strikerId, innings.nonStrikerId].map((id) => ({ id, name: playerName(id) }));
-    const incoming = E.eligibleBatters(state, innings);
+    const incoming = E.eligibleBatters(state, innings).map((player) => {
+      const row = innings.batters[player.id];
+      return { ...player, name: row && (row.retiredHurt || row.dismissal === "retired hurt") ? `${player.name} — retired hurt (${row.runs} runs)` : player.name };
+    });
     const fielding = E.teamById(state, innings.bowlingTeamId).players;
     modal("Record wicket", `<div class="form-grid"><div><label>Dismissed batter</label><select name="dismissedId">${options(current)}</select></div><div><label>Dismissal</label><select name="type"><option>bowled</option><option>caught</option><option>lbw</option><option>run out</option><option>stumped</option><option>hit wicket</option><option>retired out</option></select></div><div><label>Incoming batter</label><select name="newBatterId">${incoming.length ? options(incoming) : '<option value="">All out</option>'}</select></div><div><label>Fielder (if applicable)</label><select name="fielderId"><option value="">None</option>${options(fielding)}</select></div></div>`, (data) => E.scoreDelivery(state, { batRuns: 0, wicket: { dismissedId: data.get("dismissedId"), type: data.get("type"), newBatterId: data.get("newBatterId"), fielderId: data.get("fielderId") } }));
   }
 
+  function openRetiredHurt() {
+    const innings = E.currentInnings(state);
+    const current = [innings.strikerId, innings.nonStrikerId].map((id) => ({ id, name: playerName(id) }));
+    const incoming = E.eligibleBatters(state, innings).map((player) => {
+      const row = innings.batters[player.id];
+      return { ...player, name: row && (row.retiredHurt || row.dismissal === "retired hurt") ? `${player.name} — returning retired hurt (${row.runs} runs)` : player.name };
+    });
+    modal("Retire batter hurt", `<p class="notice">This does not count as a wicket or a delivery. The batter keeps all runs and may return when a wicket falls or another batter retires.</p><div class="form-grid"><div><label>Retiring batter</label><select name="retiredId">${options(current)}</select></div><div><label>Incoming batter</label><select name="newBatterId">${incoming.length ? options(incoming) : '<option value="">No batter available</option>'}</select></div></div>`, (data) => E.retireBatterHurt(state, { retiredId: data.get("retiredId"), newBatterId: data.get("newBatterId") }));
+  }
+
   function openChangePlayers() {
     const innings = E.currentInnings(state);
-    const batting = E.teamById(state, innings.battingTeamId).players.filter((player) => !innings.batters[player.id] || !innings.batters[player.id].out);
+    const batting = E.teamById(state, innings.battingTeamId).players.filter((player) => {
+      const row = innings.batters[player.id];
+      const atCrease = player.id === innings.strikerId || player.id === innings.nonStrikerId;
+      const retiredHurt = row && (row.retiredHurt || row.dismissal === "retired hurt");
+      return (!row || !row.out) && (!retiredHurt || atCrease);
+    });
     const bowling = E.teamById(state, innings.bowlingTeamId).players;
     modal("Change current players", `<div class="form-grid"><div><label>Striker</label><select name="strikerId">${options(batting, innings.strikerId)}</select></div><div><label>Non-striker</label><select name="nonStrikerId">${options(batting, innings.nonStrikerId)}</select></div><div><label>Bowler</label><select name="bowlerId">${options(bowling, innings.bowlerId)}</select></div></div>`, (data) => E.changePlayers(state, { strikerId: data.get("strikerId"), nonStrikerId: data.get("nonStrikerId"), bowlerId: data.get("bowlerId") }));
   }
@@ -237,6 +255,7 @@
   $("runButtons").addEventListener("click", (event) => { const button = event.target.closest("[data-runs]"); if (button) persist(E.scoreDelivery(state, { batRuns: Number(button.dataset.runs) }), "Delivery saved"); });
   document.querySelectorAll(".extra").forEach((button) => button.addEventListener("click", () => openExtra(button.dataset.type)));
   $("wicketBtn").addEventListener("click", openWicket);
+  $("retiredHurtBtn").addEventListener("click", openRetiredHurt);
   $("changePlayersBtn").addEventListener("click", openChangePlayers);
   $("undoBtn").addEventListener("click", () => { try { persist(E.undoLastDelivery(state), "Last delivery undone"); } catch (error) { showMessage(error.message, "error"); } });
   $("endInningsBtn").addEventListener("click", () => { if (confirm("End this innings now?")) persist(E.endInnings(state), "Innings ended"); });
