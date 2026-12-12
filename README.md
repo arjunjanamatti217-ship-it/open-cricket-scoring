@@ -1,11 +1,11 @@
-# Boundary Board Cricket Scoreboard v5
+# Boundary Board Cricket Scoreboard v5.1
 
 A clean, no-build HTML/CSS/JavaScript cricket scoring app. `admin.html` is the authenticated scorer interface. `index.html` is the public, read-only live scoreboard. Firebase Cloud Firestore carries the score between devices in real time.
 
 ## Start fresh: keep exactly this file list
 
 ```text
-boundary-board-cricket-v5/
+boundary-board-cricket-v5.1/
 ├── .gitignore
 ├── CHANGELOG.md
 ├── README.md
@@ -25,7 +25,7 @@ boundary-board-cricket-v5/
     └── scoring-engine.test.js
 ```
 
-Delete old copies before copying this folder. Do not mix files from v4 or earlier with v5.
+Delete old copies before copying this folder. Do not mix files from earlier releases with v5.1.
 
 ## Access roles
 
@@ -56,7 +56,7 @@ The Firebase web API key is an application identifier, not an administrator pass
 Do not double-click the HTML files. Serve the folder over HTTP:
 
 ```bash
-cd boundary-board-cricket-v5
+cd boundary-board-cricket-v5.1
 python3 -m http.server 8000
 ```
 
@@ -100,7 +100,9 @@ GitHub Pages is HTTPS, so Firebase Authentication and Firestore work without ext
 - Toss with bat/bowl decision.
 - Admin-selected opening and replacement batters and bowler.
 - Runs, wides, no-balls, byes, leg-byes, wickets, fielders, and one-delivery undo.
-- Incoming batter list excludes the dismissed batter, current partner, and previously dismissed players.
+- **Retired hurt (Option A):** retirement is not a wicket or delivery; the batter keeps the same runs, balls, fours, and sixes.
+- A retired-hurt batter may be selected again when a wicket falls or another batter retires, including when that return prevents an early all-out.
+- Incoming batter lists exclude the current pair and dismissed players; returnable retired-hurt batters are clearly labelled.
 - Automatic strike change after odd completed runs and every sixth legal delivery.
 - Wides and no-balls do not consume a legal ball.
 - First/second innings transitions, target, result, live score, full scorecard, and ball history.
