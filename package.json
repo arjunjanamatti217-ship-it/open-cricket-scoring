@@ -1,0 +1,10 @@
+{
+  "name": "boundary-board-cricket",
+  "version": "5.0.0",
+  "private": true,
+  "description": "No-build Firebase live cricket scoreboard",
+  "scripts": {
+    "test": "node tests/scoring-engine.test.js",
+    "check": "node --check js/scoring-engine.js && node --check js/storage.js && node --check js/admin.js && node --check js/public.js && npm test"
+  }
+}

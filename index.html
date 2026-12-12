@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#063b3a">
+  <title>Boundary Board — Live Cricket</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header><div><h1>🏏 Boundary Board</h1><p id="competitionHeading">Live cricket scoreboard</p></div><span id="mode" class="mode">Connecting…</span></header>
+  <main class="wrap">
+    <nav class="tabs"><a class="active" href="index.html">Live & full scorecard</a><a href="admin.html">Scorer login</a></nav>
+    <div id="emptyState" class="card"><h2>No competition yet</h2><p class="muted">Create a match or tournament in the scorer page.</p></div>
+    <div id="publicArea" class="grid hidden">
+      <section class="card">
+        <div class="score-hero"><div><span id="liveStatus" class="pill">Scheduled</span><h2 id="matchTitle">Match</h2><div id="score" class="score-main">—</div><div id="overs" class="score-sub"></div></div>
+          <div class="stat-grid"><div class="stat"><span>Striker</span><b id="striker">—</b></div><div class="stat"><span>Non-striker</span><b id="nonStriker">—</b></div><div class="stat"><span>Bowler</span><b id="bowler">—</b></div><div class="stat"><span>Current / required</span><b id="rates">—</b></div></div></div>
+        <div id="toss" class="notice"></div><div id="recentDeliveries"></div>
+      </section>
+      <section class="card"><h2>Full scorecard</h2><div id="scorecards"></div></section>
+      <section class="card half"><h2>Schedule and results</h2><div id="schedule"></div></section>
+      <section class="card half"><h2>Points table</h2><div id="standings"></div></section>
+      <section class="card"><h2>Player records</h2><div id="players"></div></section>
+    </div>
+  </main>
+  <footer>Boundary Board v5 · Public read-only live scoreboard</footer>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="js/scoring-engine.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/public.js"></script>
+</body>
+</html>
